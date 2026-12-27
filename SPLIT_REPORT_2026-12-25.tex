@@ -1,0 +1,80 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[T1]{fontenc}\usepackage[utf8]{inputenc}\usepackage[margin=1.8cm]{geometry}\usepackage{fvextra}
+\title{ProCamera: report of the split into src\_, doc\_ and test\_}\date{2026-12-25}
+\begin{document}\maketitle
+Historical record, in Spanish, as written that day: what was compared before and after, what passed, what was
+\textbf{not} tested and what was left to decide. Names and paths are those of that date and may have changed since.
+Lines about credentials and personal data were left out.
+\begin{Verbatim}[breaklines,breakanywhere,fontsize=\footnotesize]
+PRUEBA DE DIVISION camera_without_blood -> src_CameraWithoutBlood / doc_CameraWithoutBlood / test_CameraWithoutBlood   (2026-12-25)
+
+Origen: submodulo libs/camera_without_blood de ~/code/minervarr/camera-phone-desktop, HEAD 5b4ebe65c708311981b19ebfe3667ced0c370812 (= gitlink de PhoneCam; remoto propio
+https://github.com/minervarr/camera_without_blood). No existe otra copia/clon de este proyecto en ~/code/minervarr (solo cameraAndroidPC, que es otro repo). El original NO se toco:
+se leyo con `git archive HEAD` (-> _scratch/ex_CWB) y con una copia de trabajo para la linea base (_scratch/orig_CameraWithoutBlood). Sin push, sin repos en GitHub.
+Un commit "initial import" por repo (git_wrapper, autor nava <nava@noreply.com>, sin trailers). Prefijo de variables: CWB_. 647 entradas versionadas = 640 ficheros + 7 submodulos.
+
+1. LINEA BASE (en esta maquina; Android SDK/NDK SI estan: NDK 29.0.14206865, platforms 36/37, cmake SDK 3.22.1, Gradle 9.5.0 en la cache de ~/.gradle)
+ El original NO tiene tests (ni ctest, ni JUnit, ni androidTest) ni CMakeLists de host. Lo comprobable aqui fue:
+ a) build nativo arm64-v8a Debug de libcamera_recorder.so (cmake SDK 3.22.1 + ninja + toolchain NDK, android-26, c++_shared, motores en ~/code/minervarr/{Vk_Canvas_Lb_LAW,vulkan_font_engine,vk_compute}):
+    configure rc=0, build rc=0 (958 pasos), libcamera_recorder.so 121781024 bytes, 44 lineas "warning:". Logs: _scratch/log_CWB_orig_{cfg,build}.txt.
+    NOTA: con el cmake del sistema (4.x) el original NO configura (soxr: "Compatibility with CMake < 3.5 has been removed"); hay que usar cmake 3.22.1 del SDK (el que usa Gradle).
+ b) Gradle offline (:camera/:demo/:engine-audio compileDebugJavaWithJavac, -PvkCanvasDir=<Vk_Canvas_Lb_LAW>): rc=0. Sin -PvkCanvasDir falla (el defecto relativo ../../../Vk_Canvas_Lb_LAW no existe fuera de ~/code/minervarr).
+ No comprobado en la linea base ni en el reparto: ejecucion en telefono (Camera2, DAC USB, HEVC/MKV, Vulkan en dispositivo), assembleDebug/.aar/.apk, lint, minify/release, build Windows (build.ps1/.bat), build_onnxruntime.sh,
+ df_validate.py (necesita libdf+onnx), la app nunca se instalo.
+
+2. ARBOL
+ src_CameraWithoutBlood (629 ficheros + 7 gitlinks)  commit 02df3fb
+   LICENSE (existe en el original; copiada tal cual) THIRD_PARTY_NOTICES.md manifest.json build.gradle settings.gradle .gitignore .gitmodules
+   camera/{build.gradle,consumer-rules.pro,src/main/{AndroidManifest.xml,java,cpp (CMakeLists, .cc/.hh, third_party/stb+tiny_dng),assets (dncnn.*, fonts, models/*.onnx, shaders/*.spv x6 + .gitkeep)}}
+   demo/ engine-audio/ scripts/ (build.sh/.ps1/.bat, build_onnxruntime.*, screenshot.bat)
+   tools/{build_model,convert_dncnn,convert_dncnn_bayer,dump_erb}.py tools/dncnn.pth tools/ncnn/ncnn-20240410-windows-vs2022 (384 .h/.cmake/.pc, ver 6a)
+   libs/thirdparty/{kiss_fft,soxr,onnxruntime/include}
+   SUBMODULOS (gitlink): libs/firstparty/audio_engine -> https://github.com/minervarr/src_AudioEngine.git @ 7ade2e05a481da70ace16ccdb38c6b4bdab715d9 (= git ls-remote HEAD)
+     libs/firstparty/regen_atlas -> https://github.com/minervarr/regen_atlas @ 17a6c016 (= HEAD remoto, = original)
+     libs/thirdparty/{flac e94ff9f6, libebml 928e2734, libmatroska 1706c9ac, ncnn c189d88a (+glslang 780b6a20, pybind11 d03662f0 anidados de ncnn, mismos SHAs que el original), rnnoise 70f1d256} mismas URLs y SHAs que el original.
+ doc_CameraWithoutBlood (10 ficheros)  commit 768fe7e
+   CLAUDE.md (con cabecera SPLIT LAYOUT vieja->nueva) GUIDE.md README.md camera/README.md .qwen/skills/.../SKILL.md .gitignore
+   historico/camera_src_main_cpp/compile_commands.json (generado en un Windows ajeno, rutas C:/Users/...) historico/tools/{script,script_writer,patch_hwb_cache}.py
+ test_CameraWithoutBlood (5 ficheros)  commit f3a53bd
+   CMakeLists.txt (CWB_SRC_DIR defecto ../src_CameraWithoutBlood, FATAL_ERROR si falta; CWB_DOC_DIR defecto ../doc_CameraWithoutBlood) .gitignore tests/static_check.py tests/native_build.cmake tools/df_validate.py
+ Cuentas: 640 ficheros originales = 629 (src, incluye .gitmodules reescrito) + 9 (doc) + 1 (df_validate.py en test) + 1 (git_wrapper binario, NO incluido) ; nuevos: doc/.gitignore, test/{CMakeLists,.gitignore,static_check,native_build}.
+ Nada anidado entre los tres. Ningun motor dentro de otro: audio_engine (src_AudioEngine) es submodulo del src_ de la app; src_AudioEngine tiene sus propios submodulos upstream (libusb, flac), no otros motores.
+
+3. PROBLEMA CONOCIDO audio_engine -> RESUELTO
+ Antes: .gitmodules con url https://github.com/minervarr/audio_engine (repo viejo/deshabilitado) en libs/firstparty/audio_engine (gitlink 8e549a9). Ahora: mismo camino, url https://github.com/minervarr/src_AudioEngine.git, gitlink 7ade2e0 (= HEAD remoto).
+ El layout nuevo es compatible con el CMake (backends/usb/usb_audio.cpp, core/include, third_party/libusb existen; libusb d52e355d identico al de la linea base).
+ archive_engine: NO se usa (CLAUDE.md: reemplazado por camera/src/main/cpp/archive.cc local, "Java no usado") y no hay submodulo; no se anade src_ArchiveEngine. Motores Vk: ver 5.
+
+4. CTEST (linea base vs reparto)
+ Linea base: 0 tests (no existian). Reparto: 3 tests NUEVOS (declarado), x3 corridas, siempre 3/3 Passed, sin intermitentes:
+   cwb_native_arm64_build    Passed (57-59 s) mismo build que la linea base: configure+build de libcamera_recorder.so (arm64, Debug, NDK) desde src_ con los motores hermanos src_VkCanvasLbLaw/src_VulkanFontEngine/src_VkCompute
+                             -> libcamera_recorder.so 121894160 bytes (+113 KB vs 121781024 de la base: audio_engine 8e549a9 -> 7ade2e0 y rutas mas largas; no investigado a fondo). Se registra solo si hay NDK + cmake SDK 3.22.1.
+   cwb_gradle_java_compile   Passed (0.6-1.2 s) :camera/:demo/:engine-audio compileDebugJavaWithJavac offline (--rerun-tasks). Se registra solo si hay gradle (-DCWB_GRADLE=) y ANDROID_HOME. Con gradle 9.5.0 y AGP en cache.
+ Logs: _scratch/log_CWB_split_{cfg,ctest1,ctest2,ctest3}.txt, _scratch/log_CWB_orig_*.txt.
+ EFECTO LATERAL (igual que en el original): el build nativo regenera camera/src/main/assets/shaders/*.spv dentro de src_ (los 6 versionados cambian de bytes con el slangc local y se crean 8 mas, ignorados por *.spv).
+ Despues de las pruebas los restaure desde el original y borre los generados: git status limpio en los 3 repos. build/, .gradle/ y camera/.cxx tambien se generan (ignorados).
+ DOCS: el original no tiene .tex ni manual compilable (solo .md); nada que compilar con latexmk. No generé .tex.
+
+5. CAMBIOS vs ORIGINAL (todos en src_)
+ - camera/src/main/cpp/CMakeLists.txt: SOLO los defectos de VK_CANVAS_DIR/FONT_ENGINE_DIR/VKC_DIR: de ${MINERVARR_ROOT}/{Vk_Canvas_Lb_LAW,vulkan_font_engine,vk_compute} a ${CAMERA_ROOT}/../{src_VkCanvasLbLaw,src_VulkanFontEngine,src_VkCompute}
+   (variables siguen siendo override). camera/build.gradle: defecto de vkCanvasDir -> ../src_VkCanvasLbLaw. ATENCION: si este repo va como submodulo de src_CameraPhoneDesktop (libs/camera_without_blood), ../src_* cae en libs/: hay que pasar -DVK_CANVAS_DIR etc. (a decidir).
+   Los motores Vk NO se anaden como submodulos (el original los localiza por variable con hermano, no estan en libs/); a decidir si quieres submodulos.
+
+6. DECISIONES A CONFIRMAR / NO CLASIFICADO
+ a) tools/ncnn/ncnn-20240410-windows-vs2022 (13 MB de cabeceras/cmake de ncnn para Windows; nadie lo referencia) y tools/dncnn.pth + los .py de conversion de modelos: se quedan en src_ (no son docs ni tests). Candidatos a borrar.
+ b) tools/{script,script_writer,patch_hwb_cache}.py (generadores de parches de un layout obsoleto, escriben en libs/vulkan_canvas_engine/...) -> doc_/historico. camera/.../compile_commands.json -> doc_/historico.
+ c) tools/df_validate.py (oraculo de paridad DeepFilterNet, necesita libdf/onnx) -> test_/tools; solo se comprueba su sintaxis, no se ejecuta.
+ d) THIRD_PARTY_NOTICES.md y manifest.json -> src_ (avisos legales/metadatos de build). libs/thirdparty/soxr se queda entero con sus tests/examples de terceros (copia vendida, su CMake los referencia).
+ e) engine-audio/build.gradle apunta a libs/firstparty/audio_engine/src/main/java, que NO existe ni en 8e549a9 ni en 7ade2e0 (audio_engine no tiene Java): preexistente, el modulo compila vacio. No se toco.
+ f) src_AudioEngine requiere su propio submodulo libusb (git submodule update --init --recursive); ncnn requiere glslang (y pybind11) de red al clonar. onnxruntime/lib/*.so (ignorado, 36 MB) NO esta versionado: build_onnxruntime.sh o copiarlo.
+ g) No hay gradle wrapper (gradlew/gradle/ ignorados en el original); se uso el Gradle 9.5.0 de la cache.
+ h) La documentacion es .md (como el original); no se convirtio a .tex.
+ i) CLAUDE.md/GUIDE.md siguen hablando de submodulos libs/firstparty/Vk_Canvas_Lb_LAW y de Windows (texto original, solo la cabecera es nueva).
+
+7. EN EL ORIGINAL Y CONSUMIDORES
+ - camera-phone-desktop: cambiar .gitmodules de libs/camera_without_blood a src_CameraWithoutBlood (cuando se publique) y su gitlink a 02df3fb; sus docs (CAMERA_WITHOUT_BLOOD.md, REUSE.md) mencionan el repo viejo. Antes, ver 5 (rutas ../src_* dentro de libs/).
+ - Quien clone: git submodule update --init --recursive (red). Publicar primero src_AudioEngine (ya esta en GitHub) y los demas src_ antes de empujar este.
+ - Scratch: ~/pkg_t30/split/_scratch/{orig_CameraWithoutBlood,ex_CWB,b_CWB_orig,b_CWB_split,b_CWB_neg,b_CWB_negsrc,run_cwb_*.sh,log_CWB_*,cwb_*.flag}.
+
+\end{Verbatim}
+\end{document}
