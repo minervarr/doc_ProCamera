@@ -136,7 +136,7 @@ git\_wrapper (binary) & not included (ignored by /git\_wrapper in .gitignore) \\
 
 Other changes (all in src\_): (1) the engines Vk\_Canvas\_Lb\_LAW / vulkan\_font\_engine / vk\_compute are located by the cache
 variables VK\_CANVAS\_DIR / FONT\_ENGINE\_DIR / VKC\_DIR (and the Gradle property vkCanvasDir); only their DEFAULT changed, to the
-siblings \texttt{../src\_VkCanvasLbLaw}, \texttt{../src\_VulkanFontEngine}, \texttt{../src\_VkCompute} (relative to the repo root). (2) demo/build.gradle
+siblings \texttt{../src\_VulkanCanvas}, \texttt{../src\_VulkanFontEngine}, \texttt{../src\_VulkanCompute} (relative to the repo root). (2) demo/build.gradle
 no longer carries release-signing secrets: it reads \texttt{keystore.properties} (keys storeFile, storePassword, keyAlias, keyPassword;
 NOT versioned, git-ignored); without it the release build is unsigned. (3) .gitignore gained \texttt{keystore.properties} and \texttt{/git\_wrapper}.
 The body below this header is the original text, unchanged.
